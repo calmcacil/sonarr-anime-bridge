@@ -27,6 +27,34 @@ release pull request.
 
 
 
+## [3.2.0](https://github.com/calmcacil/sonarr-anime-bridge/compare/v3.1.0...v3.2.0) (2026-12-01)
+
+
+### Features
+
+* cache native regression inputs on the submitting machine ([#186](https://github.com/calmcacil/sonarr-anime-bridge/issues/186)) ([2c3c472](https://github.com/calmcacil/sonarr-anime-bridge/commit/2c3c472f9a75f1f25c04339a41ee6ff633d9be00))
+
+
+### Documentation
+
+* require pull requests for protected main ([#185](https://github.com/calmcacil/sonarr-anime-bridge/issues/185)) ([59c54ac](https://github.com/calmcacil/sonarr-anime-bridge/commit/59c54ac304d0b325b225611e543c0ff8b3b016a7))
+* simplify guides and align feature contracts with v3.1 ([#184](https://github.com/calmcacil/sonarr-anime-bridge/issues/184)) ([11fde85](https://github.com/calmcacil/sonarr-anime-bridge/commit/11fde8596e13f8be85860a6a901f250240bee56d))
+
+
+### Build System
+
+* **deps:** bump the go-minor-and-patch group with 2 updates ([#187](https://github.com/calmcacil/sonarr-anime-bridge/issues/187)) ([a8ea1f0](https://github.com/calmcacil/sonarr-anime-bridge/commit/a8ea1f08d118bf0a71a0fb31823911db8915aed6))
+
+
+### Continuous Integration
+
+* **deps:** bump the actions-minor-and-patch group with 5 updates ([#189](https://github.com/calmcacil/sonarr-anime-bridge/issues/189)) ([e25a5cb](https://github.com/calmcacil/sonarr-anime-bridge/commit/e25a5cbcfb5e7c28c31eb60fb81becfac1ba07b8))
+
+
+### Miscellaneous Chores
+
+* **tools:** update dependency gh to v2.106.0 ([#188](https://github.com/calmcacil/sonarr-anime-bridge/issues/188)) ([08e1cd5](https://github.com/calmcacil/sonarr-anime-bridge/commit/08e1cd572783f7489b403fc28e2bff269fc84d26))
+
 ## [3.1.0](https://github.com/calmcacil/sonarr-anime-bridge/compare/v3.0.5...v3.1.0) (2026-11-23)
 
 
