@@ -2,6 +2,7 @@ version: 2
 # Renovate owns mise.toml tool pins; keep these ecosystems with Dependabot.
 updates:
   - package-ecosystem: gomod
+    assignees: ["calmcacil"]
     directory: /
     schedule:
       interval: weekly
@@ -19,6 +20,7 @@ updates:
       default-days: 7
 
   - package-ecosystem: github-actions
+    assignees: ["calmcacil"]
     directory: /
     schedule:
       interval: weekly
@@ -37,6 +39,7 @@ updates:
       default-days: 7
 
   - package-ecosystem: docker
+    assignees: ["calmcacil"]
     directory: /
     schedule:
       interval: weekly
