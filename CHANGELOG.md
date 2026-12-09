@@ -27,6 +27,25 @@ release pull request.
 
 
 
+## [3.2.1](https://github.com/calmcacil/sonarr-anime-bridge/compare/v3.2.0...v3.2.1) (2026-12-09)
+
+
+### Build System
+
+* **deps:** bump modernc.org/sqlite from 1.63.0 to 1.64.0 in the go-minor-and-patch group ([#194](https://github.com/calmcacil/sonarr-anime-bridge/issues/194)) ([1122c5e](https://github.com/calmcacil/sonarr-anime-bridge/commit/1122c5edfffd4268d6a88857b548a6f1aa1b53d3))
+
+
+### Continuous Integration
+
+* **deps:** bump the actions-minor-and-patch group with 2 updates ([#191](https://github.com/calmcacil/sonarr-anime-bridge/issues/191)) ([37f6b80](https://github.com/calmcacil/sonarr-anime-bridge/commit/37f6b801090774340864f290e451cedab4f8d71d))
+
+
+### Miscellaneous Chores
+
+* **deps:** assign dependency update PRs to calmcacil ([#193](https://github.com/calmcacil/sonarr-anime-bridge/issues/193)) ([29b4b92](https://github.com/calmcacil/sonarr-anime-bridge/commit/29b4b92b273bcc4c27ac70f65ba913460dee54c7))
+* **deps:** bundle weekly Dependabot updates ([#196](https://github.com/calmcacil/sonarr-anime-bridge/issues/196)) ([fdee309](https://github.com/calmcacil/sonarr-anime-bridge/commit/fdee3090cc36dcf355b7122c63158b8539d8b3c1))
+* **tools:** update mise minor and patch updates ([#192](https://github.com/calmcacil/sonarr-anime-bridge/issues/192)) ([72770c9](https://github.com/calmcacil/sonarr-anime-bridge/commit/72770c9a6d52e942c69e31bf8ab1d96ae2a803cd))
+
 ## [3.2.0](https://github.com/calmcacil/sonarr-anime-bridge/compare/v3.1.0...v3.2.0) (2026-12-01)
 
 
