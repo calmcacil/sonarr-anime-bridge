@@ -1,11 +1,10 @@
 version: 2
-# Renovate owns mise.toml tool pins; keep these ecosystems with Dependabot.
 multi-ecosystem-groups:
   weekly-dependencies:
     schedule:
       interval: weekly
       day: monday
-      time: 05:00
+      time: "05:00"
       timezone: Europe/Oslo
     open-pull-requests-limit: 1
     commit-message:
@@ -23,7 +22,8 @@ updates:
 
   - package-ecosystem: github-actions
     assignees: ["calmcacil"]
-    directory: /
+    # The root scan covers workflows, but not nested composite actions.
+    directories: ["/", "/.github/actions/setup-go"]
     cooldown:
       default-days: 7
     patterns: ["*"]

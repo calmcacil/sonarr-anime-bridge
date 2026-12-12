@@ -54,23 +54,20 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.x"
+      - name: Set up mise
+        if: needs.scope.outputs.mise == 'true'
+        uses: ./.github/actions/setup-mise
       - name: Install and smoke-test changed mise tool pins
         if: needs.scope.outputs.mise == 'true'
         env:
           MISE_DATA_DIR: ${{ runner.temp }}/mise-tool-pins
         run: |
-          mise="$RUNNER_TEMP/mise-pin-check"
-          curl --fail --silent --show-error --location \
-            https://github.com/jdx/mise/releases/download/v2026.10.8/mise-v2026.10.8-linux-x64 \
-            --output "$mise"
-          printf '%s  %s\n' c72477ae6c3a8e7d817a322f43da70e4643e75ee5c21265f1c19c894273b7428 "$mise" | sha256sum --check
-          chmod 755 "$mise"
-          "$mise" trust mise.toml
-          "$mise" install
-          "$mise" exec -- go version
-          "$mise" exec -- python3 --version
-          "$mise" exec -- shellcheck --version
-          "$mise" exec -- gh --version
+          mise trust mise.toml
+          mise install
+          mise exec -- go version
+          mise exec -- python3 --version
+          mise exec -- shellcheck --version
+          mise exec -- gh --version
       - name: Check formatting
         run: make format-check
       - name: Check module consistency and vet
