@@ -18,7 +18,7 @@ RUN --mount=type=cache,id=go-build-${TARGETOS}-${TARGETARCH},target=/root/.cache
 
 RUN mkdir -p /out/data && chmod 0775 /out/data
 
-FROM gcr.io/distroless/static-debian13:nonroot@sha256:aafe993665bf6200db38a02c11a9351e782a84b6a45e7f33b6695638c88e3931
+FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 
 COPY --from=builder /server /server
 COPY --from=builder /app/LICENSE /LICENSE
