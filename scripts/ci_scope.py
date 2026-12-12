@@ -72,7 +72,7 @@ def validate_metadata(before, after, changelog):
 
 
 def validate_required(event, needs):
-    if set(needs) != FULL_JOBS | {"scope", "codeql"}:
+    if set(needs) != FULL_JOBS | {"scope", "codeql", "build_audit", "registry"}:
         raise ValueError("Required jobs are missing or unexpected")
     outputs = needs["scope"].get("outputs", {})
     mode = outputs.get("mode")
@@ -92,6 +92,8 @@ def validate_required(event, needs):
     expected.update(scope="success", codeql="success")
     if mode == "full" and event != "pull_request":
         expected["dependency-review"] = "skipped"
+    for job in ("build_audit", "registry"):
+        expected[job] = "success" if outputs[job] == "true" else "skipped"
     for job, result in expected.items():
         if needs[job].get("result") != result:
             raise ValueError(f"{job}: expected {result}, got {needs[job].get('result')}")

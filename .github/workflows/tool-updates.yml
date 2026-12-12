@@ -1,0 +1,44 @@
+name: Tool updates
+
+on:
+  schedule:
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  patch:
+    name: Prepare mise patch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-mise
+      - name: Resolve tool pins
+        id: pins
+        run: |
+          export PATH="$RUNNER_TEMP/mise-bin:$PATH"
+          python3 scripts/tool_pins.py patch > mise.patch
+          if [[ -s mise.patch ]]; then
+            git apply --check mise.patch
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+            {
+              echo 'Download the mise-pins artifact and run **git apply mise.patch**.'
+              echo '~~~diff'
+              cat mise.patch
+              echo '~~~'
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'No eligible tool updates.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.pins.outputs.changed == 'true'
+        with:
+          name: mise-pins
+          path: mise.patch
+          if-no-files-found: error
+          retention-days: 14
