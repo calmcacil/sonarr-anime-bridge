@@ -21,6 +21,7 @@ jobs:
       - name: Resolve tool pins
         id: pins
         run: |
+          export PATH="$RUNNER_TEMP/mise-bin:$PATH"
           python3 scripts/tool_pins.py patch > mise.patch
           if [[ -s mise.patch ]]; then
             git apply --check mise.patch

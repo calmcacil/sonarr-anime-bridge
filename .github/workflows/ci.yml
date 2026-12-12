@@ -29,6 +29,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Check Go toolchain pins before building images
+        run: python3 -B -m unittest discover -s scripts -p test_container_builds.py -k test_go_toolchain_pins_agree
       - name: Test validation policy
         run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts -p 'test_ci_scope.py' -v
       - name: Select and validate scope from the actual diff
@@ -62,6 +64,7 @@ jobs:
         env:
           MISE_DATA_DIR: ${{ runner.temp }}/mise-tool-pins
         run: |
+          export PATH="$RUNNER_TEMP/mise-bin:$PATH"
           mise trust mise.toml
           mise install
           mise exec -- go version
@@ -206,9 +209,6 @@ jobs:
             ${{ runner.temp }}/${{ env.SMOKE_EVIDENCE_PATH }}/*/*.json
           if-no-files-found: warn
           retention-days: 7
-      - name: Audit context and retained-builder compilation
-        if: needs.scope.outputs.build_audit == 'true'
-        run: sh testdata/container-build-audit.sh
       - name: Scan final image
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -218,14 +218,49 @@ jobs:
           exit-code: "1"
           ignore-unfixed: true
           severity: HIGH,CRITICAL
-      - name: Test digest-preserving publication in a disposable registry
-        if: matrix.architecture == 'amd64' && needs.scope.outputs.registry == 'true'
-        run: sh testdata/release-registry.sh
+
+  build_audit:
+    name: Build audit (${{ matrix.architecture }})
+    needs: scope
+    if: needs.scope.outputs.build_audit == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - architecture: amd64
+            runner: ubuntu-24.04
+          - architecture: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - run: sh testdata/container-build-audit.sh
+
+  registry:
+    name: Registry promotion
+    needs: scope
+    if: needs.scope.outputs.registry == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - run: sh testdata/release-registry.sh
 
   required:
     name: Required
     if: always()
-    needs: [scope, quality, vulnerabilities, dependency-review, codeql, container]
+    needs: [scope, quality, vulnerabilities, dependency-review, codeql, container, build_audit, registry]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:

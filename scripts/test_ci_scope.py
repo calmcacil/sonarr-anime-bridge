@@ -103,6 +103,8 @@ class ScopeTests(unittest.TestCase):
                 codeql={"result": "success"})
             if mode == "full" and event != "pull_request":
                 needs["dependency-review"]["result"] = "skipped"
+            for job in ("build_audit", "registry"):
+                needs[job] = {"result": "success" if manual == "true" else "skipped"}
             ci.validate_required(event, needs)
             for name in needs:
                 for status in ("success", "failure", "cancelled", "skipped", ""):
