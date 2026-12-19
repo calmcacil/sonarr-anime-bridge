@@ -3,8 +3,9 @@ mod sqlite;
 mod storage;
 mod upstream;
 
-use crate::model::{Discovery, Schedule, Stats, YearRow};
+use crate::model::{Discovery, DiscoverySource, ListEntry, Schedule, Stats, YearRow};
 use anyhow::{Context, Result, anyhow, bail};
+use bytes::Bytes;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -429,8 +430,9 @@ impl Years {
     pub fn discover(
         self: &Arc<Self>,
         year: i64,
-        season: &str,
-        items: impl FnOnce() -> Vec<Discovery>,
+        season: &'static str,
+        body: &Bytes,
+        sources: impl FnOnce() -> Vec<DiscoverySource>,
     ) {
         if self.stop.is_cancelled() {
             return;
@@ -440,13 +442,26 @@ impl Years {
         };
         let started = Instant::now();
         let work = self.work(Some(started + DISCOVERY_BUDGET));
-        let items = items();
-        let season = season.to_owned();
+        // Share the serialized titles, not the decoded year snapshots.
+        let body = body.clone();
+        let sources = sources();
         let store = Arc::clone(&self.store);
+        let cpu = Arc::clone(&self.cpu);
+        let workers = self.workers.clone();
         self.workers.spawn(async move {
-            let _permit = permit;
-            match store.discover(&work, year, &season, items).await {
-                Ok((items, new)) if !new.is_empty() => {
+            let mut stage = "prepare";
+            let result = async {
+                let (permit, items) = blocking(&workers, &cpu, &work, move |work| {
+                    prepare_discovery(work, &body, sources).map(|items| (permit, items))
+                })
+                .await?;
+                stage = "record_seen";
+                let (items, new) = store.discover(&work, year, season, items).await?;
+                Ok((permit, items, new))
+            }
+            .await;
+            match result {
+                Ok((_permit, items, new)) if !new.is_empty() => {
                     crate::event!("INFO", "New mappings discovered", "mapping", "mapping_discovery", "succeeded",
                         "trigger" => "request", "year" => year, "season" => season, "count" => new.len(), "duration_ms" => elapsed_ms(started));
                     for index in new {
@@ -459,7 +474,7 @@ impl Years {
                 Err(error) => {
                     let (level, outcome) = task_failure(&error);
                     crate::event!(level, "Mapping discovery ended", "mapping", "mapping_discovery", outcome,
-                        "trigger" => "request", "stage" => "record_seen", "year" => year, "season" => season,
+                        "trigger" => "request", "stage" => stage, "year" => year, "season" => season,
                         "error" => error.to_string(), "duration_ms" => elapsed_ms(started));
                 }
                 _ => {}
@@ -593,6 +608,31 @@ impl Jobs {
             },
         );
     }
+}
+
+fn prepare_discovery(
+    work: &Work,
+    body: &[u8],
+    sources: Vec<DiscoverySource>,
+) -> Result<Vec<Discovery>> {
+    let entries: Vec<ListEntry<'_>> =
+        serde_json::from_slice(body).context("decode list response")?;
+    let mut seen = HashSet::new();
+    let mut items = Vec::new();
+    for (entry, source) in entries.into_iter().zip(sources) {
+        work.check()?;
+        if seen.insert(entry.tvdb_id) {
+            items.push(Discovery {
+                tvdb_id: entry.tvdb_id,
+                anilist_id: source.anilist_id,
+                title: entry.title.into_owned(),
+                starts_at: source.date.map_or_else(String::new, |[year, month, day]| {
+                    format!("{day:02}.{month:02}.{:02}", year % 100)
+                }),
+            });
+        }
+    }
+    Ok(items)
 }
 
 fn task_failure(error: &anyhow::Error) -> (&'static str, &'static str) {

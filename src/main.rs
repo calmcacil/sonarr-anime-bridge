@@ -137,11 +137,10 @@ async fn run() -> Result<u8> {
     let served = serve(cfg, years.clone(), &stop, &workers, start).await;
     stop.cancel();
     workers.close();
-    let deadline = Instant::now() + Duration::from_secs(5);
-    let drained = tokio::time::timeout_at(deadline, workers.wait())
+    let drained = tokio::time::timeout(Duration::from_secs(5), workers.wait())
         .await
         .context("worker shutdown");
-    let closed = tokio::time::timeout_at(deadline, years.close())
+    let closed = tokio::time::timeout(Duration::from_secs(5), years.close())
         .await
         .context("cache close deadline")
         .and_then(|result| result.context("close cache"));

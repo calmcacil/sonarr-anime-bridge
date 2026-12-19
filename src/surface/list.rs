@@ -18,7 +18,7 @@ use super::{
 use crate::{
     event,
     mapping::Snapshot,
-    model::{Discovery, Show, YearRow},
+    model::{DiscoverySource, ListEntry, Show, YearRow},
 };
 
 const FETCH_BUDGET: Duration = Duration::from_secs(90);
@@ -107,9 +107,9 @@ pub(super) async fn handle(app: &App, uri: &Uri, log: &mut RequestLog) -> Reply 
     log.category = Some(category);
     let restricted = !countries.is_empty();
     let deadline = log.started + FETCH_BUDGET;
-    let mut row = match read(app, year, deadline).await {
+    let mut row = match read(app, log, year, deadline, "cache_read").await {
         Ok(row) => row,
-        Err(error) => return cache_error(log, year, "cache_read", &error),
+        Err(reply) => return reply,
     };
     let fetch_trigger = match &row {
         YearRow::Missing => {
@@ -141,9 +141,9 @@ pub(super) async fn handle(app: &App, uri: &Uri, log: &mut RequestLog) -> Reply 
         {
             return unavailable(log, "fetch_failed");
         }
-        row = match read(app, year, deadline).await {
+        row = match read(app, log, year, deadline, "cache_read").await {
             Ok(row) => row,
-            Err(error) => return cache_error(log, year, "cache_read", &error),
+            Err(reply) => return reply,
         };
     }
     let YearRow::Ready {
@@ -161,9 +161,9 @@ pub(super) async fn handle(app: &App, uri: &Uri, log: &mut RequestLog) -> Reply 
     let mut prior = None;
     if season == "WINTER" {
         let prior_year = year - 1;
-        let row = match read(app, prior_year, deadline).await {
+        let row = match read(app, log, prior_year, deadline, "prior_year_read").await {
             Ok(row) => row,
-            Err(error) => return cache_error(log, prior_year, "prior_year_read", &error),
+            Err(reply) => return reply,
         };
         match row {
             YearRow::Ready {
@@ -195,7 +195,8 @@ pub(super) async fn handle(app: &App, uri: &Uri, log: &mut RequestLog) -> Reply 
     match wire::json(&result) {
         Ok(body) => {
             if result.result_count != 0 {
-                app.years.discover(year, season, || result.discovery());
+                app.years
+                    .discover(year, season, &body, || result.discovery_sources());
             }
             Reply::json(StatusCode::OK, body)
         }
@@ -207,20 +208,26 @@ pub(super) async fn handle(app: &App, uri: &Uri, log: &mut RequestLog) -> Reply 
     }
 }
 
-async fn read(app: &App, year: i64, deadline: Instant) -> anyhow::Result<YearRow> {
-    timeout_at(deadline, app.years.read(year)).await?
-}
-
-fn cache_error(
+async fn read(
+    app: &App,
     log: &mut RequestLog,
     year: i64,
+    deadline: Instant,
     stage: &'static str,
-    error: &anyhow::Error,
-) -> Reply {
-    log.stage = Some(stage);
-    event!("ERROR", "list cache read failed", "http", "list", "failed", "stage" => stage, "year" => year,
-        "error" => error.to_string());
-    Reply::internal_error()
+) -> Result<YearRow, Reply> {
+    match timeout_at(deadline, app.years.read(year)).await {
+        Ok(Ok(row)) => Ok(row),
+        Ok(Err(error)) => {
+            log.stage = Some(stage);
+            event!("ERROR", "list cache read failed", "http", "list", "failed", "stage" => stage, "year" => year,
+                "error" => format!("{error:#}"));
+            Err(Reply::internal_error())
+        }
+        Err(_) => {
+            log.stage = Some(stage);
+            Err(unavailable(log, "cache_read_timeout"))
+        }
+    }
 }
 
 fn unavailable(log: &mut RequestLog, reason: &'static str) -> Reply {
@@ -228,13 +235,6 @@ fn unavailable(log: &mut RequestLog, reason: &'static str) -> Reply {
     log.reason = Some(reason);
     log.result_count = Some(0);
     Reply::json(StatusCode::OK, Bytes::from_static(b"[]"))
-}
-
-#[derive(Serialize)]
-struct Entry<'a> {
-    #[serde(rename = "tvdbId")]
-    tvdb_id: i64,
-    title: &'a str,
 }
 
 struct Resolved<'a> {
@@ -255,17 +255,20 @@ impl Processed<'_> {
             .filter_map(|&show| self.resolved[&show.id].as_ref().map(|entry| (show, entry)))
     }
 
-    fn discovery(&self) -> Vec<Discovery> {
-        let mut seen = HashSet::new();
-        self.mapped()
-            .filter(|&(_, entry)| seen.insert(entry.tvdb_id))
-            .map(|(show, entry)| Discovery {
-                tvdb_id: entry.tvdb_id,
-                anilist_id: show.id,
-                title: entry.title.to_string(),
-                starts_at: starts_at(show),
-            })
-            .collect()
+    fn discovery_sources(&self) -> Vec<DiscoverySource> {
+        let mut sources = Vec::with_capacity(self.result_count);
+        sources.extend(self.mapped().map(|(show, _)| DiscoverySource {
+            anilist_id: show.id,
+            date: match (
+                show.start_date.year,
+                show.start_date.month,
+                show.start_date.day,
+            ) {
+                (Some(year), Some(month), Some(day)) => Some([year, month, day]),
+                _ => None,
+            },
+        }));
+        sources
     }
 }
 
@@ -273,9 +276,9 @@ impl Serialize for Processed<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let mut seq = serializer.serialize_seq(Some(self.result_count))?;
         for (_, resolved) in self.mapped() {
-            seq.serialize_element(&Entry {
+            seq.serialize_element(&ListEntry {
                 tvdb_id: resolved.tvdb_id,
-                title: &resolved.title,
+                title: Cow::Borrowed(&resolved.title),
             })?;
         }
         seq.end()
@@ -459,15 +462,4 @@ fn title(show: &Show) -> Cow<'_, str> {
                 .filter(|title| !title.is_empty())
         })
         .map_or_else(|| Cow::Owned(format!("Anime #{}", show.id)), Cow::Borrowed)
-}
-
-fn starts_at(show: &Show) -> String {
-    match (
-        show.start_date.day,
-        show.start_date.month,
-        show.start_date.year,
-    ) {
-        (Some(day), Some(month), Some(year)) => format!("{day:02}.{month:02}.{:02}", year % 100),
-        _ => String::new(),
-    }
 }

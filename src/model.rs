@@ -1,5 +1,6 @@
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value};
+use std::borrow::Cow;
 use std::sync::{Arc, LazyLock};
 
 fn collection<'de, T: Deserialize<'de>, D: Deserializer<'de>>(d: D) -> Result<Vec<T>, D::Error> {
@@ -54,6 +55,19 @@ pub struct Relations {
 #[serde(default, rename_all = "camelCase")]
 pub struct Edge {
     pub relation_type: String,
+}
+
+#[derive(Deserialize, Serialize)]
+pub struct ListEntry<'a> {
+    #[serde(rename = "tvdbId")]
+    pub tvdb_id: i64,
+    #[serde(borrow)]
+    pub title: Cow<'a, str>,
+}
+
+pub struct DiscoverySource {
+    pub anilist_id: i64,
+    pub date: Option<[i64; 3]>,
 }
 
 #[derive(Debug)]
