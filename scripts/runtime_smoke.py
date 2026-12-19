@@ -141,8 +141,7 @@ def main():
         except (OSError, ValueError):
             return 0, None
 
-    target_dir = work / "target"
-    fixture = args.fixture.resolve() if args.fixture else target_dir / "release/runtime-fixture"
+    fixture = args.fixture.resolve() if args.fixture else work / "runtime-fixture"
     hardening = ["--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--stop-timeout", "30"]
     identity = ["--user", "65532:65532"]
     if args.engine == "podman" and args.rootless:
@@ -190,9 +189,8 @@ def main():
 
     try:
         if not args.fixture:
-            build = subprocess.run(["cargo", "build", "--release", "--locked", "--manifest-path",
-                                    "testdata/runtime-fixture/Cargo.toml"], cwd=ROOT,
-                                   env=dict(os.environ, CARGO_TARGET_DIR=str(target_dir)), text=True,
+            build = subprocess.run(["sh", "testdata/runtime-fixture/build.sh"], cwd=ROOT,
+                                   env=dict(os.environ, RUNNER_TEMP=str(work)), text=True,
                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE)
             save_log(output / "fixture-build.log", build.stdout + build.stderr)
             build.check_returncode()
