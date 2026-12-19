@@ -29,7 +29,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Check pinned builder and fixture toolchains
+      - name: Check pinned Rust toolchain
         run: python3 scripts/tool_pins.py check
       - name: Select and validate scope from the actual diff
         id: scope
@@ -67,7 +67,6 @@ jobs:
           mise exec -- rustc --version
           mise exec -- cargo fmt --version
           mise exec -- cargo clippy --version
-          mise exec -- go version
           mise exec -- python3 --version
           mise exec -- shellcheck --version
           mise exec -- gh --version
@@ -147,11 +146,6 @@ jobs:
           persist-credentials: false
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - name: Set up Go for runtime fixtures
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: testdata/runtime-fixture/go.mod
-          cache-dependency-path: testdata/runtime-fixture/go.sum
       - name: Provision rootless engine prerequisites
         run: sh scripts/setup-rootless-ci.sh
       - name: Validate deployment recipes
@@ -172,8 +166,7 @@ jobs:
           cache-from: type=gha,scope=ci-${{ matrix.architecture }}
           cache-to: type=gha,mode=max,scope=ci-${{ matrix.architecture }}
       - name: Build shared runtime fixture
-        working-directory: testdata/runtime-fixture
-        run: CGO_ENABLED=0 go build -mod=readonly -trimpath -buildvcs=false -o "$RUNNER_TEMP/runtime-fixture" .
+        run: sh testdata/runtime-fixture/build.sh
       - name: Smoke-test the candidate
         run: |
           test "$(docker image inspect sonarr-anime-bridge:ci --format '{{.Config.User}}')" = 65532
@@ -209,7 +202,7 @@ jobs:
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: sonarr-anime-bridge:ci
-          version: v0.74.0
+          version: v0.77.0
           format: table
           exit-code: "1"
           ignore-unfixed: true

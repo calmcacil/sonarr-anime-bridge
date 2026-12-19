@@ -7,6 +7,7 @@ use reqwest::dns::{Name, Resolve, Resolving};
 use reqwest::header::{ETAG, LAST_MODIFIED, LOCATION};
 use reqwest::{Client, Method, Response, StatusCode};
 use sha2::{Digest, Sha256};
+use std::fmt::Write as _;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
@@ -159,18 +160,18 @@ pub(super) struct Download {
 impl Transport {
     pub fn new(insecure: bool) -> Result<Self> {
         let resolver = Arc::<PinnedDns>::default();
-        let builder = || {
-            Client::builder()
+        let builder = || -> Result<_> {
+            Ok(crate::http_client::builder()?
                 .redirect(reqwest::redirect::Policy::none())
                 .user_agent("sonarr-anime-bridge/1.0")
-                .dns_resolver(Arc::clone(&resolver))
+                .dns_resolver(Arc::clone(&resolver)))
         };
-        let proxy_capable = builder()
+        let proxy_capable = builder()?
             .build()
             .map_err(|_| anyhow!("create mapping HTTP client"))?;
         let direct = if insecure {
             Some(
-                builder()
+                builder()?
                     .no_proxy()
                     .build()
                     .map_err(|_| anyhow!("create local mapping HTTP client"))?,
@@ -306,7 +307,11 @@ impl Transport {
             if let Some((md5, expected)) = md5.zip(expected) {
                 let actual = md5.finalize();
                 ensure!(actual[..] == expected, "mapping download MD5 mismatch");
-                metadata.md5 = Some(format!("{actual:x}"));
+                let mut hex = String::with_capacity(actual.len() * 2);
+                for byte in actual {
+                    let _ = write!(hex, "{byte:02x}");
+                }
+                metadata.md5 = Some(hex);
             }
             let staged = if let Some((mut file, named)) = staged {
                 if file.flush().await.is_ok() {

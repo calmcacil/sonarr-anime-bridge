@@ -9,7 +9,6 @@ import tomllib
 
 
 MISE = Path("mise.toml")
-FIXTURE = Path("testdata/runtime-fixture/go.mod")
 VERSION = r"[0-9]+\.[0-9]+\.[0-9]+"
 
 
@@ -51,13 +50,15 @@ def rust_pin():
     return builders[0]
 
 
-def check():
-    tools = tomllib.loads(MISE.read_text())["tools"]
-    if tools["rust"]["version"] != rust_pin():
+def checked_rust_pin():
+    local = tomllib.loads(MISE.read_text())["tools"]["rust"]["version"]
+    if local != rust_pin():
         raise ValueError("Dockerfile and mise.toml Rust versions differ; run tool_pins.py sync-rust")
-    if re.findall(rf"^go ({VERSION})$", FIXTURE.read_text(), re.MULTILINE) != [tools["go"]]:
-        raise ValueError("Runtime fixture and mise.toml Go versions differ")
-    print(f"Pinned Rust builder: {tools['rust']['version']}; pinned Go fixture: {tools['go']}")
+    return local
+
+
+def check():
+    print(f"Pinned Rust builder and fixture: {checked_rust_pin()}")
 
 
 def sync_rust():
@@ -81,9 +82,11 @@ if __name__ == "__main__":
             patch()
         elif sys.argv[1:] == ["check"]:
             check()
+        elif sys.argv[1:] == ["rust-version"]:
+            print(checked_rust_pin())
         elif sys.argv[1:] == ["sync-rust"]:
             sync_rust()
         else:
-            sys.exit("usage: python3 scripts/tool_pins.py {patch|check|sync-rust}")
+            sys.exit("usage: python3 scripts/tool_pins.py {patch|check|rust-version|sync-rust}")
     except (KeyError, OSError, ValueError, subprocess.CalledProcessError) as exc:
         sys.exit(f"Tool pin update failed: {exc}")

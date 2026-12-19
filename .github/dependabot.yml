@@ -14,15 +14,7 @@ multi-ecosystem-groups:
 updates:
   - package-ecosystem: cargo
     assignees: ["calmcacil"]
-    directory: /
-    cooldown:
-      default-days: 7
-    patterns: ["*"]
-    multi-ecosystem-group: weekly-dependencies
-
-  - package-ecosystem: gomod
-    assignees: ["calmcacil"]
-    directory: /testdata/runtime-fixture
+    directories: [/, /testdata/runtime-fixture]
     cooldown:
       default-days: 7
     patterns: ["*"]

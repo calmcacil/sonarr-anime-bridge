@@ -83,7 +83,7 @@ jobs:
           TRIVY_PASSWORD: ${{ github.token }}
         with:
           image-ref: ${{ matrix.image }}
-          version: v0.74.0
+          version: v0.77.0
           format: table
           exit-code: "1"
           ignore-unfixed: true

@@ -1,6 +1,5 @@
 use super::Work;
 use anyhow::{Context, Result, anyhow};
-use rand::Rng;
 use rusqlite::{Connection, Error, ErrorCode, OpenFlags};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -89,8 +88,7 @@ impl Pool {
                         return Err(Failure(error.sqlite_error_code(), describe(&error)).into());
                     }
                     let base = 50_u64 << attempt;
-                    let delay =
-                        Duration::from_millis(base + rand::thread_rng().gen_range(0..=base / 2));
+                    let delay = Duration::from_millis(base + rand::random_range(0..=base / 2));
                     work.wait(sleep(delay)).await?;
                 }
             }

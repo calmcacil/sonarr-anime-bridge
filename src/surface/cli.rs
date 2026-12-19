@@ -76,7 +76,7 @@ fn usage(program: &str) {
 }
 
 async fn check_health() -> anyhow::Result<()> {
-    let client = reqwest::Client::builder()
+    let client = crate::http_client::builder()?
         .no_proxy()
         .timeout(Duration::from_secs(4))
         .build()?;

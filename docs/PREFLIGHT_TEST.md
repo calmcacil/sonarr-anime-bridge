@@ -29,7 +29,7 @@ Require 160 paired cases: both years, five seasons, two categories, unrestricted
 Use the Native comparison workflow on amd64. Run the same command on an idle Linux arm64 host, using the `snapshot` directory from the workflow artifact:
 
 ```sh
-mise exec -- python3 scripts/native_comparison.py --snapshot /path/to/snapshot --output /path/to/new-results
+mise exec go@1.27.5 -- python3 scripts/native_comparison.py --snapshot /path/to/snapshot --output /path/to/new-results
 ```
 
 Run from a clean commit. Omit `--snapshot` to use the annual cache. To investigate one window, pass `--scenario rollback`, `steady`, `winter`, `cold` or `refresh`. Retain the revisions, binary hashes, timer patches, input manifest, raw samples and summaries. Compare five alternating pairs on each host. Investigate mismatches, latency regressions and noisy results before approving cutover.

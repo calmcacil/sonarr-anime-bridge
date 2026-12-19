@@ -174,16 +174,15 @@ fn persist(file: File, tmp: TempPath, path: &Path, stop: Option<&CancellationTok
 }
 
 pub(super) fn fingerprint(reader: impl Read, stop: &CancellationToken) -> Result<DigestBytes> {
-    let mut hash = Sha256::new();
-    copy(
-        CheckedRead {
+    let mut reader = HashRead {
+        inner: CheckedRead {
             inner: reader,
             stop,
         },
-        &mut hash,
-    )
-    .context("fingerprint mapping file")?;
-    Ok(hash.finalize().into())
+        hash: Sha256::new(),
+    };
+    copy(&mut reader, io::sink()).context("fingerprint mapping file")?;
+    Ok(reader.hash.finalize().into())
 }
 
 pub(super) fn parse_verified(

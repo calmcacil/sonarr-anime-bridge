@@ -1,3 +1,4 @@
+mod http_client;
 mod mapping;
 mod model;
 mod surface;

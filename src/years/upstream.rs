@@ -4,7 +4,6 @@ use crate::model::Show;
 use anyhow::{Result, anyhow, bail};
 use bytes::Bytes;
 use chrono::Utc;
-use rand::Rng;
 use reqwest::header::{ACCEPT, CONTENT_TYPE, HeaderMap};
 use reqwest::{Client, Response, StatusCode};
 use serde::{Deserialize, de::IgnoredAny};
@@ -104,7 +103,7 @@ struct Retry {
 
 impl AniList {
     pub(super) fn new(endpoint: &'static str) -> Result<Self> {
-        let http = Client::builder()
+        let http = crate::http_client::builder()?
             .user_agent("sonarr-anime-bridge/1.0")
             .redirect(reqwest::redirect::Policy::none())
             .retry(reqwest::retry::never())
@@ -202,7 +201,7 @@ impl AniList {
             let retry_at = retry.take().map(|retry| {
                 let base = 1000_u64 << (attempt - 1);
                 let quarter = base / 4;
-                let millis = rand::thread_rng().gen_range(base - quarter..=base + quarter);
+                let millis = rand::random_range(base - quarter..=base + quarter);
                 crate::event!("WARN", "AniList request retry scheduled", "fetch", "year_fetch", "retrying",
                     "year" => year, "page" => page, "attempt" => attempt - 1, "next_attempt" => attempt,
                     "max_attempts" => ATTEMPTS, "reason" => retry.reason, "status" => retry.status,

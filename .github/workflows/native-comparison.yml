@@ -43,7 +43,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           mise trust mise.toml
-          mise install rust python go gh
+          mise install rust python go@1.27.5 gh
           date -u +"snapshot_month=%Y-%m" >> "$GITHUB_ENV"
       - name: Reuse frozen annual inputs
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -57,7 +57,7 @@ jobs:
         run: |
           args=()
           if [[ "$SCENARIO" != all ]]; then args+=(--scenario "$SCENARIO"); fi
-          mise exec -- python3 scripts/native_comparison.py --output "$RUNNER_TEMP/measurements" "${args[@]}"
+          mise exec go@1.27.5 -- python3 scripts/native_comparison.py --output "$RUNNER_TEMP/measurements" "${args[@]}"
       - name: Retain input hashes, timer diffs, raw samples and rollback results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

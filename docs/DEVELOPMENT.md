@@ -1,6 +1,6 @@
 # Development
 
-Install [mise](https://mise.jdx.dev/installing-mise.html), GNU Make and a C toolchain for the bundled SQLite and zstd libraries. Review `mise.toml`, then run `mise trust mise.toml` and `mise install` from the repository root. The server runs without Go. Building an older Go reference or the separate container fixture still needs the Go toolchain.
+Install [mise](https://mise.jdx.dev/installing-mise.html), GNU Make and a C toolchain for the bundled SQLite and zstd libraries. Review `mise.toml`, then run `mise trust mise.toml` and `mise install` from the repository root. The server and container verification helper are Rust binaries. Only explicit comparisons against the archived v3 release need a Go compiler.
 
 ## Commands
 

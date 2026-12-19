@@ -20,7 +20,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 docker run -d --name "$name" -p 127.0.0.1::5000 \
-    registry:3.1.2@sha256:ddf754342cfc8acc51a56d5d0ab6af06826461864460636d8bd5c546dab2a7b8 >/dev/null
+    registry:3.1.4@sha256:5899cc96578f6bebce9d7cf8a910ced5f15b42ca5914544d2552ba8e89cfb92a >/dev/null
 port=$(docker port "$name" 5000/tcp | sed 's/.*://')
 image="localhost:$port/sonarr-release-test"
 ready=false

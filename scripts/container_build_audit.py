@@ -84,7 +84,7 @@ def main():
                     shutil.copyfile(source, target)
             sentinels = ["credentials.pem", ".env", "appdata/cache.db", ".local-baseline/profile.pprof",
                          "src/audit/private.key", "src/audit/artifact.bin", "target/debug/cache.db",
-                         "tests/fixture.rs", "testdata/runtime-fixture/audit.go"]
+                         "tests/fixture.rs", "testdata/runtime-fixture/src/audit.rs"]
             for name in sentinels:
                 target = context / name
                 target.parent.mkdir(parents=True, exist_ok=True)

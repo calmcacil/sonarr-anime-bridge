@@ -7,7 +7,7 @@ publish = false
 
 [dependencies]
 anyhow = "1"
-base64 = "0.22"
+base64 = "0.23"
 bytes = "1"
 chrono = "0.4"
 futures-util = "0.3"
@@ -15,13 +15,15 @@ http-body-util = "0.1"
 hyper = { version = "1", features = ["http1", "server"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
 libc = "0.2"
-md-5 = "0.10"
-rand = "0.8"
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots", "stream", "system-proxy", "json"] }
+md-5 = "0.11"
+rand = "0.10"
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "stream", "system-proxy", "json"] }
 rusqlite = { version = "0.44", features = ["bundled", "hooks"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-native-certs = "0.8"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value", "unbounded_depth"] }
-sha2 = "0.10"
+sha2 = "0.11"
 socket2 = "0.6"
 unicode-case-mapping = "1"
 unicode-general-category = "1"
@@ -29,7 +31,7 @@ tempfile = "3"
 tokio = { version = "1", features = ["full"] }
 tokio-util = { version = "0.7", features = ["rt"] }
 url = "2"
-zstd = "0.13"
+zstd = "0.14"
 
 [profile.release]
 lto = "thin"

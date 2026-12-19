@@ -183,11 +183,9 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
-      - name: Set up Go for trusted runtime fixtures
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: .automation/testdata/runtime-fixture/go.mod
-          cache: false
+      - name: Build the trusted runtime fixture
+        working-directory: .automation
+        run: sh testdata/runtime-fixture/build.sh
       - name: Provision rootless engine prerequisites
         run: sh .automation/scripts/setup-rootless-ci.sh
       - name: Verify exact index, source labels, runtime config, and attestations
@@ -207,11 +205,12 @@ jobs:
         run: |
           docker pull "$PLATFORM_REF"
           test "$(docker run --rm "$PLATFORM_REF" --version)" = "$TAG"
-          sh .automation/testdata/runtime-smoke.sh --output "$RUNNER_TEMP/$SMOKE_EVIDENCE_PATH/docker" "$PLATFORM_REF"
+          sh .automation/testdata/runtime-smoke.sh --fixture "$RUNNER_TEMP/runtime-fixture" --output "$RUNNER_TEMP/$SMOKE_EVIDENCE_PATH/docker" "$PLATFORM_REF"
       - name: Test exact candidate platform digest under both rootless engines
         env:
           PLATFORM_REF: ${{ steps.platform.outputs.platform_ref }}
         run: |
+          export SAB_SMOKE_FIXTURE="$RUNNER_TEMP/runtime-fixture"
           SAB_SMOKE_OUTPUT="$RUNNER_TEMP/$SMOKE_EVIDENCE_PATH/rootless-docker" sh .automation/testdata/rootless-smoke.sh docker "$PLATFORM_REF"
           SAB_SMOKE_OUTPUT="$RUNNER_TEMP/$SMOKE_EVIDENCE_PATH/rootless-podman" sh .automation/testdata/rootless-smoke.sh podman "$PLATFORM_REF"
       - name: Retain sanitized runtime evidence
@@ -228,7 +227,7 @@ jobs:
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ${{ steps.platform.outputs.platform_ref }}
-          version: v0.74.0
+          version: v0.77.0
           format: table
           exit-code: "1"
           ignore-unfixed: true
