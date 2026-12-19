@@ -80,15 +80,21 @@ def main():
                                                 dict(go, tag=tag, commit=reference, latest_stable_go=True), [], year)
         snapshot = output / 'snapshot'
         n.retain_snapshot(snapshot, manifest, payloads)
+        failed = []
         for scenario in scenarios:
             variant = 'refresh' if scenario == 'refresh' else 'normal'
             print(f'Running {scenario} on {platform.machine()} ({variant} binaries)', flush=True)
-            subprocess.run([sys.executable, str(n.ROOT / 'scripts/native_performance.py'),
-                            '--go', builds['go-' + variant]['path'], '--rust', builds['rust-' + variant]['path'],
-                            '--snapshot', str(snapshot), '--scenario', scenario, '--output', str(output / scenario)],
-                           check=True, env=dict(os.environ, TZ='UTC'))
+            result = subprocess.run(
+                [sys.executable, str(n.ROOT / 'scripts/native_performance.py'),
+                 '--go', builds['go-' + variant]['path'], '--rust', builds['rust-' + variant]['path'],
+                 '--snapshot', str(snapshot), '--scenario', scenario, '--output', str(output / scenario)],
+                env=dict(os.environ, TZ='UTC'))
+            if result.returncode:
+                failed.append(scenario)
         if n.latest_go_release(work, args.timeout)[:2] != (tag, reference) or n.command(['git', 'rev-parse', 'HEAD']) != commit:
             raise ValueError('Reference or candidate changed during measurement')
+        if failed:
+            raise SystemExit('Comparison failed: ' + ', '.join(failed))
 
 
 if __name__ == '__main__':

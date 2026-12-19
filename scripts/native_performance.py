@@ -166,11 +166,11 @@ def wait_for(probe, deadline, message):
 
 
 def wait_ready(server, year, deadline):
-    health = server.ready(year, max(0, deadline - time.monotonic()))
+    # Probe health after prewarm so the 100 ms connection retry cannot mask startup time.
     wait_for(lambda: any(e.get("task") == "prewarm" and e.get("outcome") == "succeeded"
                          for _, e in n.log_events(server.log)), deadline,
              f"Prewarm did not succeed: {server.log}")
-    return health
+    return server.ready(year, max(0, deadline - time.monotonic()))
 
 
 def wait_until(start, seconds):
