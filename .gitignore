@@ -1,5 +1,8 @@
 # Binaries
 /server
+/target/
+/testdata/runtime-fixture/target/
+__pycache__/
 *.test
 *.out
 *.test.exe

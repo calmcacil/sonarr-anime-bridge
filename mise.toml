@@ -1,8 +1,10 @@
 [tools]
-go = "1.27.5"
+rust = { version = "1.100.1", profile = "minimal", components = ["clippy", "rustfmt"] }
 python = "3.15.3"
 shellcheck = "0.12.0"
-gh = "2.106.1"
+gh = "2.108.0"
+"aqua:rhysd/actionlint" = "1.7.12"
+"aqua:rustsec/rustsec/cargo-audit" = "0.23.0"
 
 [tasks.check]
 description = "Run local source, security, workflow, and documentation checks"
@@ -14,7 +16,7 @@ run = "make check-images"
 
 [tasks.regression]
 description = "Compare release and working binaries with identical inputs"
-run = "make regression"
+run = "mise exec go@1.27.5 -- make regression"
 
 [tasks.docs]
 description = "Validate local documentation links"

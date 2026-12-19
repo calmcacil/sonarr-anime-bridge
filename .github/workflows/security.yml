@@ -22,7 +22,7 @@ jobs:
     uses: ./.github/workflows/codeql.yml
 
   vulnerabilities:
-    name: Current Go vulnerabilities
+    name: Current Rust vulnerabilities
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -30,12 +30,13 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Set up Go
-        uses: ./.github/actions/setup-go
-        with:
-          profile: vulnerabilities
-      - name: Run govulncheck
-        run: make vulnerability
+      - name: Set up mise
+        uses: ./.github/actions/setup-mise
+      - name: Audit locked Rust dependencies
+        run: |
+          mise trust mise.toml
+          mise install aqua:rustsec/rustsec/cargo-audit
+          MISE_EXEC_AUTO_INSTALL=false mise exec -- make vulnerability
 
   released-image:
     name: Resolve distributed release
@@ -82,7 +83,7 @@ jobs:
           TRIVY_PASSWORD: ${{ github.token }}
         with:
           image-ref: ${{ matrix.image }}
-          version: v0.74.0
+          version: v0.77.0
           format: table
           exit-code: "1"
           ignore-unfixed: true

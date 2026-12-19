@@ -23,4 +23,4 @@ Record the current image digest, engine, identity and mount. Stop the old writer
 
 Use the [recipe for your engine](../README.md#rootless-deployment-recipes). Conventional binds must already exist and be readable and writable; Podman keep-id maps the image user to the invoking account. Rootless Docker uses a named volume. Do not recursively change ownership or delete a volume to fix startup.
 
-After recreation, check health, a representative list, persistence and clean shutdown. To roll back, restore the previous image, identity and mount; restore data only from a verified backup. A healthcheck reports readiness, not a restart trigger.
+For the Go-to-Rust cutover, follow the [v3 to v4 migration and rollback guide](MIGRATION.md). A healthcheck reports readiness, not a restart trigger.
