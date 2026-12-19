@@ -27,6 +27,17 @@ release pull request.
 
 
 
+## [4.0.0](https://github.com/calmcacil/sonarr-anime-bridge/compare/v3.2.1...v4.0.0) (2026-12-19)
+
+
+### ⚠ BREAKING CHANGES
+
+* v4 replaces the Go service and build toolchain with native Rust. Follow the [v3 to v4 migration guide](https://github.com/calmcacil/sonarr-anime-bridge/blob/main/docs/MIGRATION.md) before switching images.
+
+### Features
+
+* replace the Go bridge with a native Rust server ([#199](https://github.com/calmcacil/sonarr-anime-bridge/issues/199)) ([49c47b2](https://github.com/calmcacil/sonarr-anime-bridge/commit/49c47b2a2dd302ec8665bcf3f7f5eaede26a18fa))
+
 ## [3.2.1](https://github.com/calmcacil/sonarr-anime-bridge/compare/v3.2.0...v3.2.1) (2026-12-12)
 
 
