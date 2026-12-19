@@ -23,6 +23,8 @@ Record the current image digest, engine, identity and mount. Stop the old writer
 
 Use the [recipe for your engine](../README.md#rootless-deployment-recipes). Conventional binds must already exist and be readable and writable; Podman keep-id maps the image user to the invoking account. Rootless Docker uses a named volume. Do not recursively change ownership or delete a volume to fix startup.
 
+The `golang-archive` branch preserves the full Go source and build tooling at `v3.2.1` (`7613b10e62e9efcdbabbf34ef0b355c22841904b`). Use the previously running image digest for rollback, not a rebuild or the mutable `v3` tag.
+
 Before switching from Go to Rust:
 
 1. Record the running image digest, settings, file ownership and an ordered `/list` response for a cached year and winter. Retain the Go image by digest, not a moving tag.

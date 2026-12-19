@@ -4,7 +4,7 @@ Serve seasonal AniList anime as a Sonarr Custom List of TVDB series. The image s
 
 ## Quick start
 
-On rootless Docker, start the [v3 Compose recipe](examples/docker-compose.rootless.yml):
+The native Rust server targets v4. Until v4 is published, use the [v3.2.1 Go recipe](https://github.com/calmcacil/sonarr-anime-bridge/blob/v3.2.1/examples/docker-compose.rootless.yml). After publication, start the [v4 rootless Docker recipe](examples/docker-compose.rootless.yml):
 
 ```sh
 docker info --format '{{json .SecurityOptions}}'  # Check for name=rootless.

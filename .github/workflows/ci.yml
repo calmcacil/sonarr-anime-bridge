@@ -95,7 +95,7 @@ jobs:
         run: |
           mise trust mise.toml
           mise install aqua:rustsec/rustsec/cargo-audit
-          mise exec -- make vulnerability
+          MISE_EXEC_AUTO_INSTALL=false mise exec -- make vulnerability
 
   dependency-review:
     name: Dependency review

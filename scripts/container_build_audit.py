@@ -18,7 +18,7 @@ from release_scope import runtime_path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-RUSTC = re.compile(r"\bRunning `[^`\n]*\brustc\s+--crate-name\b")
+RUSTC = re.compile(r"\brustc --crate-name \w+$", re.MULTILINE)
 
 
 def inventory(directory):
@@ -106,7 +106,15 @@ def main():
             metrics["context_files"] = sorted(actual)
             # Instrument only this disposable recipe; the production flags/cache remain intact.
             recipe = context / "Dockerfile"
-            recipe.write_text(recipe.read_text().replace("cargo build --locked", "cargo build -vv --locked"))
+            # BuildKit clips verbose compiler output before the final crate. Keep
+            # just invocation prefixes on success and compiler errors on failure.
+            command = 'cargo build --locked --offline --release --target "$target"'
+            instrumented = (
+                'cargo build -vv --locked --offline --release --target "$target" 2>/tmp/cargo.log '
+                '|| { grep -A10 "^error" /tmp/cargo.log; exit 1; }; '
+                'grep -oE "rustc --crate-name [[:alnum:]_]+" /tmp/cargo.log || true'
+            )
+            recipe.write_text(recipe.read_text().replace(command, instrumented))
 
             def build(label, *, version="audit", expected=None, error=None):
                 log = run("docker", "buildx", "build", "--builder", builder, "--progress=plain",
@@ -147,7 +155,7 @@ def main():
             source.write_text(original + '\ncompile_error!("build audit intentional compile error");\n')
             build("compile-failure", error="error: build audit intentional compile error")
             manifest.write_text("not a Cargo manifest\n")
-            build("manifest-failure", error="failed to parse manifest")
+            build("manifest-failure", error="error: key with no value, expected `=`")
     finally:
         subprocess.run(["docker", "image", "rm", image], check=False, capture_output=True)
         subprocess.run(["docker", "buildx", "rm", builder], check=False)

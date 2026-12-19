@@ -2,6 +2,8 @@
 
 Normal PRs and merge groups receive the `Required` aggregate check. PR titles use Conventional Commits. Trusted release-metadata PRs retain metadata validation and CodeQL; `scripts/ci_scope.py` determines intentional skips. Main pushes do not repeat full PR CI.
 
+Keep `feat!:` in the native cutover squash title so Release Please proposes a major release. Verify the v4 candidate without moving the v3 Go alias. The `golang-archive` branch is a rollback checkpoint, not a release branch.
+
 ## Release setup
 
 Release Please compares production inputs against the highest stable published release before requesting a GitHub App token. Configure repository variable `RELEASE_APP_CLIENT_ID` and secret `RELEASE_APP_PRIVATE_KEY` only for trusted release coordination, never PR workflows. Release Please maintains version metadata and `CHANGELOG.md`; it does not publish images.
