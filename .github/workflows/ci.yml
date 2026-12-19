@@ -29,10 +29,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Check Go toolchain pins before building images
-        run: python3 -B -m unittest discover -s scripts -p test_container_builds.py -k test_go_toolchain_pins_agree
-      - name: Test validation policy
-        run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts -p 'test_ci_scope.py' -v
+      - name: Check pinned builder and fixture toolchains
+        run: python3 scripts/tool_pins.py check
       - name: Select and validate scope from the actual diff
         id: scope
         run: python3 scripts/ci_scope.py
@@ -48,42 +46,37 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Set up Go
-        uses: ./.github/actions/setup-go
-        with:
-          profile: quality
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.x"
       - name: Set up mise
-        if: needs.scope.outputs.mise == 'true'
         uses: ./.github/actions/setup-mise
-      - name: Install and smoke-test changed mise tool pins
-        if: needs.scope.outputs.mise == 'true'
-        env:
-          MISE_DATA_DIR: ${{ runner.temp }}/mise-tool-pins
+      - name: Cache Cargo sources and lint builds
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: rust-quality-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'mise.toml') }}-${{ github.sha }}
+          restore-keys: rust-quality-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'mise.toml') }}-
+      - name: Install the pinned Rust and validation tools
         run: |
-          export PATH="$RUNNER_TEMP/mise-bin:$PATH"
           mise trust mise.toml
+          mise install rust python shellcheck aqua:rhysd/actionlint
+      - name: Check changed tool pins
+        if: needs.scope.outputs.mise == 'true'
+        run: |
           mise install
+          mise exec -- rustc --version
+          mise exec -- cargo fmt --version
+          mise exec -- cargo clippy --version
           mise exec -- go version
           mise exec -- python3 --version
           mise exec -- shellcheck --version
           mise exec -- gh --version
-      - name: Check formatting
-        run: make format-check
-      - name: Check module consistency and vet
-        run: make module-check
-      - name: Run golangci-lint
-        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
-        with:
-          version: v2.14.0
-          args: --timeout=5m
-      - name: Validate workflow syntax
-        run: make workflows
-      - name: Validate documentation links
-        run: make docs
+          mise exec -- actionlint --version
+          mise exec -- cargo-audit --version
+      - name: Check Rust formatting and lint with the locked graph
+        run: mise exec -- make format-check lint
+      - name: Validate workflow syntax and documentation links
+        run: mise exec -- make workflows docs
 
   vulnerabilities:
     name: Vulnerabilities
@@ -96,12 +89,13 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Set up Go
-        uses: ./.github/actions/setup-go
-        with:
-          profile: vulnerabilities
-      - name: Run govulncheck
-        run: make vulnerability
+      - name: Set up mise
+        uses: ./.github/actions/setup-mise
+      - name: Audit locked Rust dependencies
+        run: |
+          mise trust mise.toml
+          mise install aqua:rustsec/rustsec/cargo-audit
+          mise exec -- make vulnerability
 
   dependency-review:
     name: Dependency review
@@ -154,9 +148,10 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Set up Go for runtime fixtures
-        uses: ./.github/actions/setup-go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          profile: runtime
+          go-version-file: testdata/runtime-fixture/go.mod
+          cache-dependency-path: testdata/runtime-fixture/go.sum
       - name: Provision rootless engine prerequisites
         run: sh scripts/setup-rootless-ci.sh
       - name: Validate deployment recipes
@@ -177,7 +172,8 @@ jobs:
           cache-from: type=gha,scope=ci-${{ matrix.architecture }}
           cache-to: type=gha,mode=max,scope=ci-${{ matrix.architecture }}
       - name: Build shared runtime fixture
-        run: CGO_ENABLED=0 go build -trimpath -buildvcs=false -o "$RUNNER_TEMP/runtime-fixture" ./testdata/runtime-fixture
+        working-directory: testdata/runtime-fixture
+        run: CGO_ENABLED=0 go build -mod=readonly -trimpath -buildvcs=false -o "$RUNNER_TEMP/runtime-fixture" .
       - name: Smoke-test the candidate
         run: |
           test "$(docker image inspect sonarr-anime-bridge:ci --format '{{.Config.User}}')" = 65532
@@ -232,7 +228,7 @@ jobs:
           - architecture: arm64
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -240,7 +236,16 @@ jobs:
           persist-credentials: false
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - run: sh testdata/container-build-audit.sh
+      - name: Audit actual image inputs and cache reuse
+        run: sh testdata/container-build-audit.sh --output "$RUNNER_TEMP/build-audit"
+      - name: Retain build audit evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: build-audit-${{ matrix.architecture }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/build-audit/
+          if-no-files-found: warn
+          retention-days: 7
 
   registry:
     name: Registry promotion

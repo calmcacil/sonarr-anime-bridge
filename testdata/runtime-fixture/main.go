@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -12,9 +13,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/calmcacil/sonarr-anime-bridge/internal/cache"
 	"github.com/klauspost/compress/zstd"
 	"golang.org/x/sys/unix"
+	_ "modernc.org/sqlite"
 )
 
 func main() {
@@ -125,12 +126,12 @@ func run() error {
 		}
 		return json.NewEncoder(os.Stdout).Encode(data)
 	case "seed", "check":
-		c, err := cache.Open("/data/cache.db")
+		db, err := sql.Open("sqlite", "file:/data/cache.db?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)")
 		if err != nil {
 			return err
 		}
-		operationErr := useCache(c, os.Args[1])
-		closeErr := c.Close()
+		operationErr := useCache(db, os.Args[1])
+		closeErr := db.Close()
 		if operationErr != nil {
 			return operationErr
 		}
@@ -140,26 +141,43 @@ func run() error {
 	}
 }
 
-func useCache(c *cache.Cache, command string) error {
-	year := time.Now().Year()
+func useCache(db *sql.DB, command string) error {
+	now := time.Now()
+	year := now.Year()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if command == "seed" {
-		data := []byte(`[{"id":1,"idMal":16498,"title":{"english":"Rootless fixture"},"format":"TV","season":"SUMMER","duration":24}]`)
-		if err := c.SetYearContext(ctx, year, data); err != nil {
+		if _, err := db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS year_cache (
+			year INTEGER NOT NULL PRIMARY KEY, data BLOB NOT NULL,
+			fetched_at INTEGER NOT NULL, last_hit INTEGER NOT NULL DEFAULT 0
+		);
+		CREATE TABLE IF NOT EXISTS seen_mappings (
+			tvdb_id INTEGER NOT NULL, anilist_id INTEGER NOT NULL, title TEXT NOT NULL,
+			season TEXT NOT NULL, year INTEGER NOT NULL, first_seen_at INTEGER NOT NULL,
+			starts_at TEXT NOT NULL DEFAULT '', PRIMARY KEY (tvdb_id, season, year)
+		)`); err != nil {
 			return err
 		}
-		return c.SetYearContext(ctx, year-1, []byte("[]"))
+		data := []byte(`[{"id":1,"idMal":16498,"title":{"english":"Rootless fixture"},"format":"TV","season":"SUMMER","duration":24}]`)
+		_, err := db.ExecContext(ctx, `INSERT INTO year_cache (year, data, fetched_at, last_hit)
+			VALUES (?, ?, ?, ?), (?, ?, ?, ?)
+			ON CONFLICT(year) DO UPDATE SET data = excluded.data, fetched_at = excluded.fetched_at,
+			last_hit = CASE WHEN year_cache.last_hit > 0 THEN year_cache.last_hit ELSE year_cache.fetched_at END`,
+			year, data, now.Unix(), now.Unix(),
+			year-1, []byte("[]"), now.Unix(), now.Unix())
+		return err
 	}
-	data, fresh, present, err := c.PeekYearContext(ctx, year)
+	var data string
+	var fetchedAt int64
+	err := db.QueryRowContext(ctx, `SELECT data, fetched_at FROM year_cache WHERE year = ?`, year).Scan(&data, &fetchedAt)
 	if err != nil {
 		return err
 	}
-	if !fresh || !present || !strings.Contains(string(data), "Rootless fixture") {
+	if now.Sub(time.Unix(fetchedAt, 0)) >= 24*time.Hour || !strings.Contains(data, "Rootless fixture") {
 		return fmt.Errorf("persisted year is missing or unusable")
 	}
-	count, err := c.CountSeenMappings(ctx)
-	if err != nil {
+	var count int
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM seen_mappings`).Scan(&count); err != nil {
 		return err
 	}
 	if count == 0 {

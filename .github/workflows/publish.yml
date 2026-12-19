@@ -186,7 +186,7 @@ jobs:
       - name: Set up Go for trusted runtime fixtures
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: .automation/go.mod
+          go-version-file: .automation/testdata/runtime-fixture/go.mod
           cache: false
       - name: Provision rootless engine prerequisites
         run: sh .automation/scripts/setup-rootless-ci.sh

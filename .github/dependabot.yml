@@ -12,7 +12,7 @@ multi-ecosystem-groups:
       include: scope
 
 updates:
-  - package-ecosystem: gomod
+  - package-ecosystem: cargo
     assignees: ["calmcacil"]
     directory: /
     cooldown:
@@ -20,10 +20,17 @@ updates:
     patterns: ["*"]
     multi-ecosystem-group: weekly-dependencies
 
+  - package-ecosystem: gomod
+    assignees: ["calmcacil"]
+    directory: /testdata/runtime-fixture
+    cooldown:
+      default-days: 7
+    patterns: ["*"]
+    multi-ecosystem-group: weekly-dependencies
+
   - package-ecosystem: github-actions
     assignees: ["calmcacil"]
-    # The root scan covers workflows, but not nested composite actions.
-    directories: ["/", "/.github/actions/setup-go"]
+    directory: /
     cooldown:
       default-days: 7
     patterns: ["*"]

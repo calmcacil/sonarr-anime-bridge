@@ -8,26 +8,34 @@ import subprocess
 from release_image import CANONICAL_REPOSITORY, command, stable_releases
 
 
-IMAGE_INPUTS = {"Dockerfile", ".dockerignore", "go.mod", "go.sum", "LICENSE", "NOTICE", "entrypoint.sh"}
+IMAGE_INPUTS = {"Dockerfile", ".dockerignore", "Cargo.toml", "Cargo.lock", "LICENSE", "NOTICE",
+                "about.toml", "licenses.hbs"}
+GO_IMAGE_INPUTS = {"Dockerfile", ".dockerignore", "go.mod", "go.sum", "LICENSE", "NOTICE", "entrypoint.sh"}
 
 
 def runtime_path(path):
-    if path in IMAGE_INPUTS:
-        return True
-    return (path.startswith(("cmd/", "internal/")) and path.endswith(".go")
-            and not path.endswith("_test.go") and not path.startswith("internal/testutil/"))
+    return path in IMAGE_INPUTS or (path.startswith("src/") and path.endswith(".rs"))
+
+
+def historical_go_path(path):
+    return path in GO_IMAGE_INPUTS or (
+        path.startswith(("cmd/", "internal/")) and path.endswith(".go")
+        and not path.endswith("_test.go") and not path.startswith("internal/testutil/"))
 
 
 def inputs(ref):
     records = subprocess.check_output(["git", "ls-tree", "-r", "-z", ref]).decode().split("\0")
-    selected = {}
+    entries = {}
     for record in filter(None, records):
         entry, path = record.split("\t", 1)
-        if runtime_path(path):
-            selected[path] = entry
-    if "Dockerfile" not in selected or not any(path.startswith("cmd/") for path in selected):
+        entries[path] = entry
+    if {"Dockerfile", "Cargo.toml", "Cargo.lock", "src/main.rs"} <= entries.keys():
+        include = runtime_path
+    elif "Cargo.toml" not in entries and {"Dockerfile", "go.mod", "go.sum", "cmd/server/main.go"} <= entries.keys():
+        include = historical_go_path
+    else:
         raise ValueError(f"Cannot identify application build inputs at {ref}")
-    return selected
+    return {path: entry for path, entry in entries.items() if include(path)}
 
 
 def changed_inputs(before, after):

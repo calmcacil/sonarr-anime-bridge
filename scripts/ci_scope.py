@@ -7,6 +7,7 @@ import re
 import subprocess
 import sys
 
+from release_scope import IMAGE_INPUTS
 from release_image import CANONICAL_REPOSITORY, version
 
 
@@ -20,16 +21,15 @@ REGISTRY_FILES = {
     "testdata/container-build-audit.sh", "scripts/container_build_audit.py",
     "scripts/test_container_builds.py",
     "testdata/rootless-smoke.sh", "scripts/runtime_smoke.py", "scripts/setup-rootless-ci.sh",
-    "scripts/test_runtime_smoke.py", "testdata/runtime-fixture/main.go",
+    "scripts/test_runtime_smoke.py",
     "scripts/install-rootless-docker.sh",
 }
 # Application changes still build and smoke-test both images. This audit tests
 # the build recipe, context boundary, and cache contract.
-BUILD_AUDIT_FILES = {
-    "Dockerfile", ".dockerignore", "go.mod", "go.sum", "mise.toml", "Makefile",
-    "LICENSE", "NOTICE", "scripts/container_build_audit.py",
+BUILD_AUDIT_FILES = IMAGE_INPUTS | {
+    "mise.toml", "Makefile", "scripts/container_build_audit.py", "scripts/release_scope.py",
     "scripts/test_container_builds.py", "testdata/container-build-audit.sh",
-    "scripts/ci_scope.py", "scripts/test_ci_scope.py",
+    "scripts/ci_scope.py", "scripts/test_ci_scope.py", "scripts/tool_pins.py",
 }
 FULL_JOBS = {"quality", "vulnerabilities", "dependency-review", "container"}
 
@@ -46,7 +46,7 @@ def classify(event, repository, payload, paths):
         and set(paths) == RELEASE_FILES
     )
     registry = event == "workflow_dispatch" or any(
-        path in REGISTRY_FILES or path.startswith((".github/workflows/", ".github/actions/"))
+        path in REGISTRY_FILES or path.startswith((".github/workflows/", ".github/actions/", "testdata/runtime-fixture/"))
         for path in paths
     )
     build_audit = event == "workflow_dispatch" or any(
@@ -103,7 +103,23 @@ def git(*args):
     return subprocess.check_output(["git", *args])
 
 
+def validate_publish_policy():
+    workflows = Path(__file__).resolve().parents[1] / ".github/workflows"
+    publish = (workflows / "publish.yml").read_text()
+    # actionlint's queue diagnostic is suppressed only for this serialization policy.
+    queues = [(path.name, line) for path in workflows.glob("*.y*ml")
+              for line in path.read_text().splitlines() if line.lstrip().startswith("queue:")]
+    if (queues != [("publish.yml", "  queue: max")] or
+            "concurrency:\n  group: publish-${{ github.repository }}\n  cancel-in-progress: false\n  queue: max\n" not in publish):
+        raise ValueError("Release promotion must serialize all queued alias updates")
+    promote = publish.partition("\n  promote:\n")[2].partition("\n    runs-on:")[0]
+    if ("\n    needs: [verify, candidate, validate]\n" not in promote or
+            not promote.rstrip().endswith("&&\n      needs.validate.result == 'success'")):
+        raise ValueError("Release promotion requires successful native candidate validation")
+
+
 def select_scope():
+    validate_publish_policy()
     event = os.environ["GITHUB_EVENT_NAME"]
     payload = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
     base = ""

@@ -1,22 +1,27 @@
 # Development
 
-Install [mise](https://mise.jdx.dev/installing-mise.html) and GNU Make. Review `mise.toml`, then run `mise trust mise.toml` and `mise install` from the repository root. The file pins Go, Python, ShellCheck and GitHub CLI.
+Install [mise](https://mise.jdx.dev/installing-mise.html), GNU Make and a C toolchain for the bundled SQLite and zstd libraries. Review `mise.toml`, then run `mise trust mise.toml` and `mise install` from the repository root. The server runs without Go. Building an older Go reference or the separate container fixture still needs the Go toolchain.
 
 ## Commands
 
-| Command | Checks |
+| Command | Purpose |
 | --- | --- |
-| `mise run check` | Formatting, modules, vet, lint, Linux builds, vulnerabilities, workflows, shell scripts, Python tooling checks, and documentation links. |
-| `mise run check-images` | The source gate plus image builds, native version validation, and the build-context audit. |
-| `mise run regression` | Release/working comparison with identical captured inputs. |
-| `mise run docs` | Local documentation link validation. |
+| `mise exec -- cargo build --release --locked` | Build `target/release/server` for the host. Set `BRIDGE_VERSION` at build time to override `dev`. |
+| `mise run check` | Check source, dependencies, builds, workflows, scripts and documentation links. |
+| `mise run check-images` | Add image builds, native version validation and the build-context audit. |
+| `mise run regression` | Compare the current stable release with the working tree on frozen inputs. |
+| `mise run docs` | Validate local documentation links. |
 
-Docker with Buildx is needed for image checks, not the source gate. See [preflight](PREFLIGHT_TEST.md) for native replay. Preserve ignored benchmark evidence when switching worktrees.
+For an isolated run, use an existing writable directory under the system temporary directory for both paths:
+
+```sh
+data=$(mktemp -d)
+CACHE_DB_PATH="$data/cache.db" MAPPING_PATH="$data/mappings.json.zst" \
+  target/release/server
+```
+
+This starts a real server on port 8080 and contacts the upstream services. Use [preflight](PREFLIGHT_TEST.md) for offline replay. Docker with Buildx is needed for image checks, not the source gate. Keep local evidence outside the checkout.
 
 ## Dependency updates
 
-Dependabot bundles Go modules, Docker base images, workflow actions and the nested Go setup action in one weekly PR. Security updates run separately. The Makefile pins Go-based validation tools separately.
-
-When Dependabot changes the Go builder version, check out its PR branch and run `python3 scripts/tool_pins.py sync-go` from the repository root (Python 3.11+). Review and commit `go.mod` and `mise.toml` on that branch so local development, CI and Docker use the same Go version.
-
-Dependabot cannot edit `mise.toml`. Each Monday the read-only [Tool updates workflow](../.github/workflows/tool-updates.yml) checks Python, ShellCheck and GitHub CLI for stable releases at least seven days old. If updates exist, review the diff in the run summary, download the `mise-pins` artifact and apply `git apply /path/to/mise.patch` on the weekly dependency branch when available. Review the pins and run `mise install` before opening a PR. To generate the same patch locally, run `python3 scripts/tool_pins.py patch > mise.patch`.
+Review the weekly Dependabot group together with the read-only tool update report. When the Rust builder changes, run `python3 scripts/tool_pins.py sync-rust` from the repository root on the dependency branch. Review the resulting pins, install them with `mise install` and verify the locked native build. Keep Release Please in charge of release versions and the changelog.

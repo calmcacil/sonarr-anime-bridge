@@ -4,20 +4,26 @@ Use `mise run docs` for documentation links. `mise run check` runs the source ga
 
 ## Native release comparison
 
-Run `mise run regression` on demand on the machine that submitted the PR, from a clean checkout of its current head. Compare against the latest published stable release before merging the candidate PR or approving the Release Please PR. Check the release tag and working commit in `results.json`; a result for an older head does not cover a new commit. This is a local procedure, not a CI check.
+Run `mise run regression` on the submitting machine from a clean checkout of the proposed head. Compare with the latest published stable release before merging the candidate or approving a Release Please PR. Check tag, commit, binary hashes and snapshot manifests in the retained evidence. Recheck those identities at signoff; an older result does not cover a changed build or release.
 
-Both builds replay the previous calendar year, the preceding December and the same mapping bytes. The runner reuses a validated snapshot for 30 days across worktrees under `${XDG_CACHE_HOME:-$HOME/.cache}/sonarr-anime-bridge/native-regression/v1/`. Only a missing, expired or invalid snapshot requires a new capture. Each run retains its own results and replay inputs.
+Use both most recent complete calendar years and the December before the older year. The external 30-day cache lives under `${XDG_CACHE_HOME:-$HOME/.cache}/sonarr-anime-bridge/native-regression/v1/`. Do not recapture between builds. Use the same mapping bytes throughout and derive the newer window's December from the full older year.
 
-To replay offline, supply a snapshot and both binaries:
+For signoff, let the runner select and build the latest stable Go tag and the clean Rust commit. With frozen inputs, pass `--snapshot` and `--prior-snapshot` but no tag or binary overrides. A dirty checkout or supplied binaries produce diagnostic evidence only.
+
+To diagnose two frozen windows offline:
 
 ```sh
-mise exec -- ./testdata/native-regression.sh --ref-tag v3.1.0 \
+mise exec -- ./testdata/native-regression.sh \
+  --ref-tag v3.2.1 --ref-commit 7613b10e62e9efcdbabbf34ef0b355c22841904b \
   --ref-binary /path/to/released-server --work-binary /path/to/working-server \
-  --snapshot /path/to/snapshot --output /path/to/new-results
+  --snapshot /path/to/newer-window --prior-snapshot /path/to/older-window \
+  --output /path/to/new-results
 ```
 
-Inspect differences in ordered results, readiness, persistence and shutdown. For an intentional change from release behavior, exercise the new path directly and record its response and logs.
+The example pins the Go reference. If the latest stable release differs, compare it separately. Use a single `--snapshot` without `--prior-snapshot` for focused investigation only.
+
+Require 160 paired cases: both years, five seasons, two categories, unrestricted and default-restricted lists, explicit country CSV and `ALL` override, before and after restart. Check readiness, successful request logs and no warm year fetches. Compare ordered IDs and titles, retaining duplicates. Inspect raw responses for every discrepancy, trace affected records back to the frozen input and mapping, and rerun the full comparison after fixes. Do not accept matching counts or degraded empty lists. Record the [intentional corrections](../specs/native-rust-parity/TECH.md#rust-corrections) separately.
 
 ## Rootless runtime acceptance
 
-`testdata/rootless-smoke.sh ENGINE IMAGE` exercises disposable rootless Docker or Podman. Both engines must accept the same candidate on amd64 and arm64 before promotion. Do not run acceptance against production storage.
+`testdata/rootless-smoke.sh ENGINE IMAGE` exercises disposable rootless Docker or Podman. Both engines must accept the same candidate on amd64 and arm64 before promotion. Also exercise the conventional explicit-user bind. Follow the [rollback procedure](OPERATIONS.md#rootless-migration-and-rollback) on isolated copies and the [paired memory procedure](../specs/native-rust-parity/TECH.md#testing-and-validation) on each native architecture. Do not run acceptance against production storage.

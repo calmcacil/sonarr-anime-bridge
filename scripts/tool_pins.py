@@ -9,7 +9,7 @@ import tomllib
 
 
 MISE = Path("mise.toml")
-MODULE = Path("go.mod")
+FIXTURE = Path("testdata/runtime-fixture/go.mod")
 VERSION = r"[0-9]+\.[0-9]+\.[0-9]+"
 
 
@@ -41,37 +41,49 @@ def patch():
     ))
 
 
-def sync_go():
+def rust_pin():
     builders = re.findall(
-        rf"^FROM --platform=\$BUILDPLATFORM golang:({VERSION})-alpine@sha256:[0-9a-f]{{64}} AS builder$",
+        rf"^FROM --platform=\$BUILDPLATFORM rust:({VERSION})-trixie@sha256:[0-9a-f]{{64}} AS builder$",
         Path("Dockerfile").read_text(), re.MULTILINE,
     )
     if len(builders) != 1:
-        raise ValueError("Expected one digest-pinned Go Alpine builder in Dockerfile")
-    target = builders[0]
-    module = MODULE.read_text()
+        raise ValueError("Expected one exact digest-pinned Rust builder in Dockerfile")
+    return builders[0]
+
+
+def check():
+    tools = tomllib.loads(MISE.read_text())["tools"]
+    if tools["rust"]["version"] != rust_pin():
+        raise ValueError("Dockerfile and mise.toml Rust versions differ; run tool_pins.py sync-rust")
+    if re.findall(rf"^go ({VERSION})$", FIXTURE.read_text(), re.MULTILINE) != [tools["go"]]:
+        raise ValueError("Runtime fixture and mise.toml Go versions differ")
+    print(f"Pinned Rust builder: {tools['rust']['version']}; pinned Go fixture: {tools['go']}")
+
+
+def sync_rust():
+    target = rust_pin()
     mise = MISE.read_text()
-    directives = re.findall(rf"^go ({VERSION})$", module, re.MULTILINE)
-    if len(directives) != 1:
-        raise ValueError("Expected one exact Go directive in go.mod")
-    local = tomllib.loads(mise)["tools"]["go"]
-    if max(version(directives[0]), version(local)) > version(target):
-        raise ValueError(f"Builder Go {target} is older than a local pin; review the Dockerfile update")
-    updated = replace_pin(mise, "go", local, target)
-    if updated != mise:
+    local = tomllib.loads(mise)["tools"]["rust"]["version"]
+    if version(local) > version(target):
+        raise ValueError(f"Builder Rust {target} is older than the local pin; review the Dockerfile update")
+    if local != target:
+        updated, count = re.subn(rf'^(rust = \{{ version = "){re.escape(local)}(",)',
+                                 rf'\g<1>{target}\g<2>', mise, flags=re.MULTILINE)
+        if count != 1:
+            raise ValueError("Expected one exact Rust pin in mise.toml")
         MISE.write_text(updated)
-    if directives[0] != target:
-        MODULE.write_text(re.sub(rf"^go {VERSION}$", f"go {target}", module, flags=re.MULTILINE))
-    print(f"Dockerfile, go.mod and mise.toml agree on Go {target}")
+    check()
 
 
 if __name__ == "__main__":
     try:
         if sys.argv[1:] == ["patch"]:
             patch()
-        elif sys.argv[1:] == ["sync-go"]:
-            sync_go()
+        elif sys.argv[1:] == ["check"]:
+            check()
+        elif sys.argv[1:] == ["sync-rust"]:
+            sync_rust()
         else:
-            sys.exit("usage: python3 scripts/tool_pins.py {patch|sync-go}")
+            sys.exit("usage: python3 scripts/tool_pins.py {patch|check|sync-rust}")
     except (KeyError, OSError, ValueError, subprocess.CalledProcessError) as exc:
         sys.exit(f"Tool pin update failed: {exc}")
