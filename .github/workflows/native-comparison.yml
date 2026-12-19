@@ -1,0 +1,68 @@
+name: Native comparison
+
+on:
+  workflow_dispatch:
+    inputs:
+      scenario:
+        type: choice
+        description: Measurement window
+        options: [all, rollback, steady, winter, cold, refresh]
+        default: all
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/native-comparison.yml
+      - scripts/native_comparison.py
+      - scripts/native_performance.py
+      - scripts/native_replay.py
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-comparison-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    name: Paired RSS and rollback (amd64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      MISE_EXEC_AUTO_INSTALL: 'false'
+      TZ: UTC
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup-mise
+      - name: Install pinned tools
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mise trust mise.toml
+          mise install rust python go gh
+          date -u +"snapshot_month=%Y-%m" >> "$GITHUB_ENV"
+      - name: Reuse frozen annual inputs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/sonarr-anime-bridge/native-regression/v1
+          key: native-snapshot-v1-${{ env.snapshot_month }}
+      - name: Measure successive native processes on one host
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SCENARIO: ${{ inputs.scenario || 'all' }}
+        run: |
+          args=()
+          if [[ "$SCENARIO" != all ]]; then args+=(--scenario "$SCENARIO"); fi
+          mise exec -- python3 scripts/native_comparison.py --output "$RUNNER_TEMP/measurements" "${args[@]}"
+      - name: Retain input hashes, timer diffs, raw samples and rollback results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-amd64-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/measurements
+          if-no-files-found: error
+          retention-days: 30

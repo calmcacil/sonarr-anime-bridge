@@ -24,6 +24,18 @@ The example pins the Go reference. If the latest stable release differs, compare
 
 Require 160 paired cases: both years, five seasons, two categories, unrestricted and default-restricted lists, explicit country CSV and `ALL` override, before and after restart. Check readiness, successful request logs and no warm year fetches. Compare ordered IDs and titles, retaining duplicates. Inspect raw responses for every discrepancy, trace affected records back to the frozen input and mapping, and rerun the full comparison after fixes. Do not accept matching counts or degraded empty lists. Record the [intentional corrections](../specs/native-rust-parity/TECH.md#rust-corrections) separately.
 
+## Paired RSS and rollback
+
+Use the Native comparison workflow on amd64. Run the same command on an idle Linux arm64 host, using the `snapshot` directory from the workflow artifact:
+
+```sh
+mise exec -- python3 scripts/native_comparison.py --snapshot /path/to/snapshot --output /path/to/new-results
+```
+
+Run from a clean commit. Omit `--snapshot` to use the annual cache. To investigate one window, pass `--scenario rollback`, `steady`, `winter`, `cold` or `refresh`. Retain the revisions, binary hashes, timer patches, input manifest, raw samples and summaries. Compare five alternating pairs on each host. Investigate mismatches, latency regressions and noisy results before approving cutover.
+
+Only the refresh window uses disposable builds with both daily mapping timers shortened to 30 seconds. Check the two recorded patches before accepting the results. Never deploy those builds. Use unmodified binaries for the other windows and the two-year gate.
+
 ## Rootless runtime acceptance
 
 `testdata/rootless-smoke.sh ENGINE IMAGE` exercises disposable rootless Docker or Podman. Both engines must accept the same candidate on amd64 and arm64 before promotion. Also exercise the conventional explicit-user bind. Follow the [rollback procedure](OPERATIONS.md#rootless-migration-and-rollback) on isolated copies and the [paired memory procedure](../specs/native-rust-parity/TECH.md#testing-and-validation) on each native architecture. Do not run acceptance against production storage.
