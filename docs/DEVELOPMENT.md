@@ -1,6 +1,6 @@
 # Development
 
-Install [mise](https://mise.jdx.dev/installing-mise.html), GNU Make and a C toolchain for the bundled SQLite and zstd libraries. Review `mise.toml`, then run `mise trust mise.toml` and `mise install` from the repository root. The server and container verification helper are Rust binaries. Only explicit comparisons against the archived v3 release need a Go compiler.
+Install [mise](https://mise.jdx.dev/installing-mise.html), GNU Make and a C toolchain for the bundled SQLite and zstd libraries. Review `mise.toml`, then run `mise trust mise.toml` and `mise install` from the repository root. The server and container verification helper are Rust binaries. The regression task builds the latest published stable Go release (the archived v3 baseline) and therefore needs a Go compiler.
 
 ## Commands
 
@@ -9,7 +9,7 @@ Install [mise](https://mise.jdx.dev/installing-mise.html), GNU Make and a C tool
 | `mise exec -- cargo build --release --locked` | Build `target/release/server` for the host. Set `BRIDGE_VERSION` at build time to override `dev`. |
 | `mise run check` | Check source, dependencies, builds, workflows, scripts and documentation links. |
 | `mise run check-images` | Add image builds, native version validation and the build-context audit. |
-| `mise run regression` | Compare the current stable release with the working tree on frozen inputs. |
+| `mise run regression` | Compare the latest published stable Go release with the working tree on frozen inputs. |
 | `mise run docs` | Validate local documentation links. |
 
 For an isolated run, use an existing writable directory under the system temporary directory for both paths:
