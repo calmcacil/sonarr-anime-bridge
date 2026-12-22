@@ -10,5 +10,4 @@ On 2026-10-11, the single-page and four-page queries returned the same ordered 2
 | Last nonempty page | Page 10: 32 records | Page 10: 32 records |
 | Exact decoded data and order | Reference | Equal to reference |
 
-
-[Controlled measurements](benchmarks/README.md).
+Original comparison: [PR #144](https://github.com/calmcacil/sonarr-anime-bridge/pull/144).
