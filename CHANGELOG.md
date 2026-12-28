@@ -27,6 +27,18 @@ release pull request.
 
 
 
+## [4.0.1](https://github.com/calmcacil/sonarr-anime-bridge/compare/v4.0.0...v4.0.1) (2026-12-28)
+
+
+### Documentation
+
+* clean up post-Rust cutover documentation ([#201](https://github.com/calmcacil/sonarr-anime-bridge/issues/201)) ([a315de7](https://github.com/calmcacil/sonarr-anime-bridge/commit/a315de7f499dde4bea0f644f5724404c2d01cfc0))
+
+
+### Build System
+
+* **deps:** Bump the "weekly-dependencies" group with 2 updates across multiple ecosystems ([#204](https://github.com/calmcacil/sonarr-anime-bridge/issues/204)) ([551bfb7](https://github.com/calmcacil/sonarr-anime-bridge/commit/551bfb73f821a5d3cd0a505deb0214217ac6c2f6))
+
 ## [4.0.0](https://github.com/calmcacil/sonarr-anime-bridge/compare/v3.2.1...v4.0.0) (2026-12-19)
 
 
